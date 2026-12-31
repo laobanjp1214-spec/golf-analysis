@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golf Score Analysis</title>
+<style>
+body{font-family:sans-serif;background:#f0f4f1;padding:20px;max-width:800px;margin:auto}
+h1{color:#216b42}
+input,button{padding:12px;margin:5px;box-sizing:border-box}
+input{width:95%;border:1px solid #ccc;border-radius:6px}
+button{background:#216b42;color:white;border:0;border-radius:6px}
+table{width:100%;border-collapse:collapse;background:white}
+td,th{padding:10px;border-bottom:1px solid #ddd;text-align:center}
+canvas{width:100%;background:white;margin:15px 0}
+</style>
+</head>
+<body>
+<h1>Golf Score Analysis</h1>
+<form id="form">
+<input type="date" id="date" required>
+<input id="course" placeholder="ゴルフ場名" required>
+<input type="number" id="score" placeholder="スコア" min="18" max="250" required>
+<input type="number" id="putts" placeholder="パット数" min="0" required>
+<input type="number" id="ob" placeholder="OB数" min="0" required>
+<button type="submit">ラウンドを記録</button>
+</form>
+
+<h2>分析結果</h2>
+<p id="summary"></p>
+<canvas id="chart" width="600" height="250"></canvas>
+
+<h2>ラウンド履歴</h2>
+<table>
+<thead><tr>
+<th>日付</th><th>コース</th><th>スコア</th><th>パット</th><th>OB</th>
+</tr></thead>
+<tbody id="history"></tbody>
+</table>
+
+<script>
+const el=id=>document.getElementById(id);
+let data=JSON.parse(localStorage.getItem("golfRounds")||"[]");
+el("date").value=new Date().toLocaleDateString("sv-SE");
+
+el("form").onsubmit=e=>{
+e.preventDefault();
+data.push({
+date:el("date").value,
+course:el("course").value,
+score:Number(el("score").value),
+putts:Number(el("putts").value),
+ob:Number(el("ob").value)
+});
+data.sort((a,b)=>a.date.localeCompare(b.date));
+localStorage.setItem("golfRounds",JSON.stringify(data));
+render();
+};
+
+function render(){
+const avg=k=>data.length?
+(data.reduce((s,r)=>s+r[k],0)/data.length).toFixed(1):"-";
+el("summary").textContent=
+`平均スコア: ${avg("score")} / 平均パット: ${avg("putts")} / 平均OB: ${avg("ob")}`;
+el("history").replaceChildren();
+[...data].reverse().forEach(r=>{
+const tr=el("history").insertRow();
+[r.date,r.course,r.score,r.putts,r.ob].forEach(v=>{
+tr.insertCell().textContent=v;
+});
+});
+const c=el("chart"),ctx=c.getContext("2d");
+ctx.clearRect(0,0,c.width,c.height);
+if(!data.length)return;
+const low=Math.min(...data.map(r=>r.score))-5;
+const high=Math.max(...data.map(r=>r.score))+5;
+ctx.strokeStyle="#216b42";
+ctx.lineWidth=3;
+ctx.beginPath();
+data.forEach((r,i)=>{
+const x=35+i*530/Math.max(1,data.length-1);
+const y=220-(r.score-low)*180/(high-low);
+if(i===0)ctx.moveTo(x,y);
+else ctx.lineTo(x,y);
+});
+ctx.stroke();
+data.forEach((r,i)=>{
+const x=35+i*530/Math.max(1,data.length-1);
+const y=220-(r.score-low)*180/(high-low);
+ctx.fillStyle="#216b42";
+ctx.beginPath();
+ctx.arc(x,y,4,0,Math.PI*2);
+ctx.fill();
+ctx.fillText(r.score,x,y-10);
+});
+}
+render();
+</script>
+</body>
+</html>
